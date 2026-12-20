@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (AppConfig.isSupabaseConfigured) {
@@ -12,5 +13,5 @@ Future<void> main() async {
       publishableKey: AppConfig.supabaseAnonKey,
     );
   }
-  runApp(const ReadersApp());
+  runApp(const IqraApp());
 }

@@ -1,6 +1,6 @@
-# Readers
+# Iqra
 
-Readers is a Flutter reading tracker for discovering books, tracking reading progress, and connecting with other readers. It includes Supabase authentication and an optional Google Books search integration.
+Iqra is a Flutter reading tracker for discovering books, tracking reading progress, and connecting with other readers. It includes Supabase authentication and an optional Google Books search integration.
 
 ## Features
 
@@ -34,7 +34,9 @@ supabase functions deploy sign-in-with-username
 
 ## Google Books search (optional)
 
-Google Books search can work without an API key, but may be rate-limited. To use a key, enable the Books API in Google Cloud and provide `GOOGLE_BOOKS_API_KEY` when launching the app:
+For one-time setup, enable the Books API in Google Cloud and put the key alone in `assets/config/google_books.key`. Git ignores this file. Stop the app and start it again with F5 or `flutter run`. Without a key, search may be rate-limited.
+
+To override the local file for one run, use the following command.
 
 ```bash
 flutter run --dart-define=GOOGLE_BOOKS_API_KEY=your-google-books-api-key

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/page_header.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../models/book.dart';
 import '../../../models/user_note.dart';
@@ -150,106 +152,115 @@ class _BookNotesPageState extends State<BookNotesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Book notes')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        children: [
-          Text(
-            widget.book.title,
-            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            widget.book.author,
-            style: TextStyle(color: Colors.grey.shade700),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Add a note',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: _titleController,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Add a title for your note.'
-                      : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _noteController,
-                  minLines: 3,
-                  maxLines: 7,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Your note'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Write something before saving.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _saveNote,
-                    icon: _saving
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.add_rounded),
-                    label: const Text('Save note'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 28),
-          Row(
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
+              PageHeader(
+                widget.book.title,
+                widget.book.author,
+                Icons.auto_stories_outlined,
+              ),
+              const SizedBox(height: 24),
               const Text(
-                'Your notes',
+                'Add a note',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(width: 8),
-              Text(
-                '${_notes.length}',
-                style: const TextStyle(
-                  color: AppTheme.forest,
-                  fontWeight: FontWeight.bold,
+              const SizedBox(height: 12),
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(labelText: 'Title'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Add a title for your note.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _noteController,
+                      minLines: 3,
+                      maxLines: 7,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Your note',
+                        hintText: 'What stood out to you?',
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Write something before saving.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _saveNote,
+                        icon: _saving
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.add_rounded),
+                        label: const Text('Save note'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  const Text(
+                    'Your notes',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_notes.length}',
+                    style: const TextStyle(
+                      color: AppTheme.forest,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                TextButton.icon(
+                  onPressed: _loadNotes,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(_error!),
+                )
+              else if (_notes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(
+                    'Your notes for this book will appear here.',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
+                )
+              else
+                ..._notes.map(_noteTile),
             ],
           ),
-          const SizedBox(height: 8),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_error != null)
-            TextButton.icon(
-              onPressed: _loadNotes,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(_error!),
-            )
-          else if (_notes.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text(
-                'Your notes for this book will appear here.',
-                style: TextStyle(color: Colors.grey.shade700),
-              ),
-            )
-          else
-            ..._notes.map(_noteTile),
-        ],
+        ),
       ),
     ),
   );
@@ -263,7 +274,7 @@ class _BookNotesPageState extends State<BookNotesPage> {
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.ink.withValues(alpha: 0.08)),
       ),
       child: Column(
@@ -383,7 +394,11 @@ class _NoteEditorDialogState extends State<_NoteEditorDialog> {
               minLines: 3,
               maxLines: 7,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Your note'),
+              decoration: const InputDecoration(
+                labelText: 'Your note',
+                hintText: 'What stood out to you?',
+                alignLabelWithHint: true,
+              ),
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Write something before saving.'
                   : null,

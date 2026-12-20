@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -21,8 +23,7 @@ class HomePageState extends State<HomePage> {
   List<Book> books = const [];
   String? genre;
   bool loading = true;
-  bool googleBooksSearch = false;
-  bool externalSearchSubmitted = false;
+  Timer? _debounce;
   int _searchRequest = 0;
   String? searchError;
 
@@ -37,6 +38,7 @@ class HomePageState extends State<HomePage> {
     'Dystopian & Post-Apocalyptic',
     'Essays & Poetry',
     'Fantasy',
+    'Fiction',
     'Historical Fiction',
     'History',
     'Horror & Paranormal',
@@ -60,307 +62,406 @@ class HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     search.dispose();
     super.dispose();
   }
 
   Future<void> loadBooks() async {
-    if (googleBooksSearch && search.text.trim().isEmpty) {
+    _debounce?.cancel();
+    final request = ++_searchRequest;
+    final query = search.text.trim();
+    final selectedGenre = genre;
+    setState(() {
+      loading = true;
+      books = const [];
+      searchError = null;
+    });
+    final service = BookService.instance;
+    List<Book> local = const [];
+    List<Book> online = const [];
+    var failed = false;
+    Future<void> fetch(bool external) async {
+      try {
+        if (external) {
+          online = await service.searchExternalBooks(query);
+        } else {
+          local = await service.searchBooks(query: query, genre: selectedGenre);
+        }
+      } catch (_) {
+        failed = true;
+      }
+      if (!mounted || request != _searchRequest) return;
       setState(() {
-        books = const [];
-        loading = false;
-        searchError = null;
-        externalSearchSubmitted = false;
+        books = mergeBookResults(local, online, genre: selectedGenre);
       });
+    }
+
+    await Future.wait([fetch(false), if (query.isNotEmpty) fetch(true)]);
+    if (!mounted || request != _searchRequest) return;
+    setState(() {
+      loading = false;
+      if (failed) {
+        searchError = books.isEmpty
+            ? 'Could not finish searching. Please try again.'
+            : 'Some results could not be loaded.';
+      }
+    });
+  }
+
+  void onSearchChanged(String value) {
+    _debounce?.cancel();
+    if (value.trim().isEmpty) {
+      loadBooks();
       return;
     }
-    final request = ++_searchRequest;
+    _searchRequest++;
     setState(() {
+      books = const [];
       loading = true;
       searchError = null;
     });
-    try {
-      final result = googleBooksSearch
-          ? await BookService.instance.searchExternalBooks(search.text)
-          : await BookService.instance.searchBooks(
-              query: search.text,
-              genre: genre,
-            );
-      if (mounted && request == _searchRequest) {
-        setState(() {
-          books = result;
-          loading = false;
-          externalSearchSubmitted = googleBooksSearch;
-        });
-      }
-    } catch (exception) {
-      if (mounted && request == _searchRequest) {
-        setState(() {
-          searchError = exception.toString().replaceFirst('Exception: ', '');
-          books = const [];
-          loading = false;
-          externalSearchSubmitted = googleBooksSearch;
-        });
-      }
-    }
+    _debounce = Timer(const Duration(milliseconds: 450), loadBooks);
   }
 
-  void onSearchChanged(String _) {
-    if (googleBooksSearch) {
-      _searchRequest++;
-      setState(() {
-        books = const [];
-        loading = false;
-        searchError = null;
-        externalSearchSubmitted = false;
-      });
-    } else {
-      loadBooks();
-    }
-  }
+  bool saving = false;
 
-  void setSearchSource(bool useGoogleBooks) {
-    _searchRequest++;
-    setState(() {
-      googleBooksSearch = useGoogleBooks;
-      if (useGoogleBooks) genre = null;
-      externalSearchSubmitted = false;
-      searchError = null;
-      books = const [];
-      loading = false;
-    });
-    if (!useGoogleBooks) loadBooks();
-  }
-
-  void showBook(Book book) {
-    final pageContext = context;
-    showModalBottomSheet<void>(
-      context: pageContext,
+  Future<void> showBook(Book book) async {
+    if (saving) return;
+    FocusScope.of(context).unfocus();
+    final status = await showModalBottomSheet<ReadingStatus>(
+      context: context,
       showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              book.title,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              book.author,
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 16),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              '${book.genre}${book.isbn == null ? '' : ' · ISBN ${book.isbn}'}',
-            ),
-            if (!book.isExternal) ...[
-              const SizedBox(height: 8),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  const Icon(Icons.star_rounded, color: AppTheme.coral),
-                  const SizedBox(width: 5),
-                  Text('${book.rate}/10'),
+                  BookCover(picture: book.picture, width: 80, height: 120),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          book.title,
+                          style: const TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(book.author),
+                        const SizedBox(height: 8),
+                        Text(
+                          book.genre,
+                          style: const TextStyle(color: AppTheme.forest),
+                        ),
+                        if (book.isbn != null) Text('ISBN ${book.isbn}'),
+                        if (book.rate > 0) Text('${book.rate}/10'),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+              const Divider(height: 32),
+              Text(
+                'Choose a reading status',
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              for (final option in ReadingStatus.values)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: AppTheme.mint,
+                    foregroundColor: AppTheme.forest,
+                    child: Icon(switch (option) {
+                      ReadingStatus.wantToRead => Icons.bookmark_border_rounded,
+                      ReadingStatus.currentlyReading => Icons.menu_book_rounded,
+                      ReadingStatus.read => Icons.check_rounded,
+                    }),
+                  ),
+                  title: Text(option.label),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheet, option),
+                ),
             ],
-            const SizedBox(height: 22),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ReadingStatus.values
-                  .map(
-                    (status) => OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          final localBook = book.isExternal
-                              ? await BookService.instance
-                                    .getOrCreateBookFromExternal(book)
-                              : book;
-                          final bookId = localBook.id;
-                          if (bookId == null) {
-                            throw StateError('Could not save this book.');
-                          }
-                          await BookService.instance.updateStatus(
-                            widget.profile.id,
-                            bookId,
-                            status,
-                          );
-                          if (sheetContext.mounted) {
-                            Navigator.pop(sheetContext);
-                          }
-                        } catch (exception) {
-                          if (sheetContext.mounted) {
-                            Navigator.pop(sheetContext);
-                          }
-                          if (pageContext.mounted) {
-                            ScaffoldMessenger.of(pageContext).showSnackBar(
-                              SnackBar(
-                                content: Text('Could not add book: $exception'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      icon: Icon(
-                        status == ReadingStatus.read
-                            ? Icons.check
-                            : Icons.bookmark_add_outlined,
-                      ),
-                      label: Text(status.label),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
+          ),
         ),
       ),
     );
+    if (!mounted || status == null) return;
+    setState(() => saving = true);
+    try {
+      final service = BookService.instance;
+      final local = book.isExternal
+          ? await service.getOrCreateBookFromExternal(book)
+          : book;
+      await service.updateStatus(widget.profile.id, local.id!, status);
+      if (!mounted) return;
+      books = [
+        for (final item in books)
+          if (item == book) local else item,
+      ];
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Saved to ${status.label}')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save this book. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  void resetFilters() {
+    search.clear();
+    genre = null;
+    loadBooks();
   }
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    child: RefreshIndicator(
-      onRefresh: loadBooks,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
-        children: [
-          Text(
-            'Hello, ${widget.profile.username.split(' ').first}.',
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 16),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Find your next\ngreat read.',
-            style: TextStyle(
-              fontSize: 34,
-              fontWeight: FontWeight.w700,
-              height: 1.05,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('My catalog')),
-              ButtonSegment(value: true, label: Text('Google Books')),
-            ],
-            selected: {googleBooksSearch},
-            onSelectionChanged: (selection) => setSearchSource(selection.first),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: search,
-            onChanged: onSearchChanged,
-            onSubmitted: (_) => loadBooks(),
-            decoration: InputDecoration(
-              hintText: googleBooksSearch
-                  ? 'Search Google Books'
-                  : 'Search books or authors',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: googleBooksSearch
-                  ? IconButton(
-                      tooltip: 'Search Google Books',
-                      onPressed: loading ? null : loadBooks,
-                      icon: const Icon(Icons.search_rounded),
-                    )
-                  : null,
-            ),
-          ),
-          if (!googleBooksSearch) ...[
-            const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: genre ?? genres.first,
-              decoration: const InputDecoration(
-                labelText: 'Filter by genre',
-                prefixIcon: Icon(Icons.tune_rounded),
-              ),
-              items: genres
-                  .map(
-                    (item) => DropdownMenuItem(
-                      value: item,
-                      child: Text(item, overflow: TextOverflow.ellipsis),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                setState(() => genre = value == genres.first ? null : value);
-                loadBooks();
-              },
-            ),
-          ],
-          const SizedBox(height: 28),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1280),
+        child: RefreshIndicator(
+          onRefresh: loadBooks,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
             children: [
-              Text(
-                googleBooksSearch ? 'Google Books results' : 'Top rated',
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.bold,
+              Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.forest,
+                  borderRadius: BorderRadius.circular(24),
                 ),
-              ),
-              Text(
-                '${books.length} books',
-                style: TextStyle(color: Colors.grey.shade600),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (loading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(35),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (searchError != null)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(searchError!)),
-            )
-          else if (googleBooksSearch &&
-              (!externalSearchSubmitted || search.text.trim().isEmpty))
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(
-                child: Text('Enter a title, author, or ISBN and search.'),
-              ),
-            )
-          else if (books.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(35),
-              child: Center(child: Text('No books found.')),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 1100
-                    ? 3
-                    : constraints.maxWidth >= 680
-                    ? 2
-                    : 1;
-                const spacing = 14.0;
-                final cardWidth =
-                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: books
-                      .map(
-                        (book) => SizedBox(
-                          width: cardWidth,
-                          child: _BookTile(
-                            book: book,
-                            onTap: () => showBook(book),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hello, ${widget.profile.username.split(' ').first}',
+                                style: const TextStyle(
+                                  color: AppTheme.mint,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Find your next read',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      )
-                      .toList(),
-                );
-              },
-            ),
-        ],
+                        if (MediaQuery.sizeOf(context).width >= 500)
+                          const Icon(
+                            Icons.auto_stories_rounded,
+                            color: AppTheme.mint,
+                            size: 64,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: search,
+                            onChanged: onSearchChanged,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => loadBooks(),
+                            decoration: InputDecoration(
+                              hintText: 'Title or author',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: () {
+                                        search.clear();
+                                        loadBooks();
+                                      },
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<String>(
+                          tooltip: 'Filter by genre',
+                          initialValue: genre ?? genres.first,
+                          position: PopupMenuPosition.under,
+                          onSelected: (value) {
+                            genre = value == genres.first ? null : value;
+                            loadBooks();
+                          },
+                          itemBuilder: (_) => [
+                            for (final value in genres)
+                              CheckedPopupMenuItem(
+                                value: value,
+                                checked: value == (genre ?? genres.first),
+                                child: Text(value),
+                              ),
+                          ],
+                          child: Container(
+                            height: 52,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.mint,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.tune_rounded,
+                                  color: AppTheme.forest,
+                                ),
+                                if (MediaQuery.sizeOf(context).width >= 600)
+                                  const Text(
+                                    '  Genre',
+                                    style: TextStyle(
+                                      color: AppTheme.forest,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (genre != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    label: Text(genre!),
+                    onDeleted: () {
+                      genre = null;
+                      loadBooks();
+                    },
+                  ),
+                ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      search.text.trim().isEmpty
+                          ? 'Discover books'
+                          : 'Search results',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (!loading)
+                    Text(
+                      '${books.length} ${books.length == 1 ? 'book' : 'books'}',
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (loading || saving) const LinearProgressIndicator(),
+              if (searchError != null)
+                Row(
+                  children: [
+                    Expanded(child: Text(searchError!)),
+                    TextButton(
+                      onPressed: loadBooks,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              if (!loading && searchError == null && books.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.search_off_rounded,
+                        size: 48,
+                        color: AppTheme.forest,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No books found',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Text(
+                        'Try a different title, author or genre.',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (genre != null || search.text.isNotEmpty)
+                        TextButton(
+                          onPressed: resetFilters,
+                          child: const Text('Clear search and filters'),
+                        ),
+                    ],
+                  ),
+                ),
+              if (books.isNotEmpty)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 1100
+                        ? 3
+                        : constraints.maxWidth >= 680
+                        ? 2
+                        : 1;
+                    const spacing = 14.0;
+                    final cardWidth =
+                        (constraints.maxWidth - spacing * (columns - 1)) /
+                        columns;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: books
+                          .map(
+                            (book) => SizedBox(
+                              width: cardWidth,
+                              child: _BookTile(
+                                book: book,
+                                onTap: () => showBook(book),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     ),
   );
@@ -378,7 +479,7 @@ class _BookTile extends StatelessWidget {
     color: Colors.white,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
     ),
     clipBehavior: Clip.antiAlias,
@@ -392,9 +493,9 @@ class _BookTile extends StatelessWidget {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(18),
               ),
-              child: BookCover(picture: book.picture, width: 76, height: 112),
+              child: BookCover(picture: book.picture, width: 84, height: 126),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -432,33 +533,31 @@ class _BookTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
                     children: [
-                      if (!book.isExternal) ...[
-                        const Icon(
-                          Icons.star_rounded,
-                          color: AppTheme.coral,
-                          size: 19,
+                      if (book.rate > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              color: AppTheme.coral,
+                              size: 19,
+                            ),
+                            Text(book.rate.toStringAsFixed(1)),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          book.rate.toStringAsFixed(1),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                      FilledButton.tonalIcon(
+                        onPressed: onTap,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.mint,
+                          foregroundColor: AppTheme.forest,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
-                      ] else
-                        const Text(
-                          'Google Books',
-                          style: TextStyle(
-                            color: AppTheme.forest,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      const Spacer(),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 18,
-                        color: Colors.grey.shade600,
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                        label: const Text('Set status'),
                       ),
                     ],
                   ),

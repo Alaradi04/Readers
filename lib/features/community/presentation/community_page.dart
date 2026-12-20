@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/page_header.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../models/profile.dart';
 import '../../../services/community_service.dart';
@@ -72,16 +74,12 @@ class CommunityPageState extends State<CommunityPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
         children: [
-          const Text(
+          const PageHeader(
             'Readers',
-            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
+            'Find people by username and explore public libraries.',
+            Icons.people_outline_rounded,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Find readers. Private libraries stay locked.',
-            style: TextStyle(color: Colors.grey.shade700),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           TextField(
             controller: search,
             onChanged: (_) => loadProfiles(),
@@ -115,10 +113,12 @@ class CommunityPageState extends State<CommunityPage> {
                 child: CircularProgressIndicator(),
               ),
             )
-          else if (profiles.isEmpty)
+          else if (profiles.isEmpty && error == null)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('No profiles found.')),
+              child: Center(
+                child: Text('No readers found. Try another username.'),
+              ),
             )
           else
             ...profiles.map(
@@ -145,7 +145,7 @@ class _ReaderCard extends StatelessWidget {
     color: Colors.white,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
     ),
     clipBehavior: Clip.antiAlias,

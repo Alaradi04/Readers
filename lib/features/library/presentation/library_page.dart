@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/page_header.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/book_cover.dart';
 import '../../../models/library_entry.dart';
@@ -15,6 +17,10 @@ class LibraryPage extends StatefulWidget {
 }
 
 class LibraryPageState extends State<LibraryPage> {
+  ReadingStatus? shelf;
+  bool loading = true;
+  bool failed = false;
+  int request = 0;
   List<LibraryEntry> entries = const [];
   @override
   void initState() {
@@ -24,8 +30,19 @@ class LibraryPageState extends State<LibraryPage> {
 
   Future<void> reload() => load();
   Future<void> load() async {
-    final result = await BookService.instance.getLibrary(widget.profile.id);
-    if (mounted) setState(() => entries = result);
+    final current = ++request;
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+    try {
+      final result = await BookService.instance.getLibrary(widget.profile.id);
+      if (mounted && request == current) setState(() => entries = result);
+    } catch (_) {
+      if (mounted && request == current) setState(() => failed = true);
+    } finally {
+      if (mounted && request == current) setState(() => loading = false);
+    }
   }
 
   Future<void> rate(LibraryEntry entry) async {
@@ -114,7 +131,7 @@ class LibraryPageState extends State<LibraryPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'Nothing here yet.',
+                    'No books on this shelf yet.',
                     style: TextStyle(color: Colors.grey.shade600),
                   ),
                 )
@@ -197,27 +214,64 @@ class LibraryPageState extends State<LibraryPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
           children: [
-            const Text(
+            PageHeader(
               'My library',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+              loading
+                  ? 'Updating your shelves?'
+                  : '${entries.length} books  ?  ${entries.where((e) => e.status == ReadingStatus.read).length} finished',
+              Icons.collections_bookmark_outlined,
             ),
-            const SizedBox(height: 6),
-            Text(
-              '${entries.length} books in your reading life',
-              style: TextStyle(color: Colors.grey.shade600),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final value in <ReadingStatus?>[
+                  null,
+                  ...ReadingStatus.values,
+                ])
+                  ChoiceChip(
+                    label: Text(value?.label ?? 'All books'),
+                    selected: value == shelf,
+                    onSelected: (_) => setState(() => shelf = value),
+                  ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Swipe to move one status, or long-press and drag to any status.',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 24),
-            ...ReadingStatus.values.map((status) {
-              final books = entries
-                  .where((entry) => entry.status == status)
-                  .toList();
-              return _buildStatusSection(status, books);
-            }),
+            const SizedBox(height: 16),
+            if (loading) const LinearProgressIndicator(),
+            if (failed)
+              TextButton.icon(
+                onPressed: load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Could not load library. Retry'),
+              ),
+            if (entries.isNotEmpty)
+              const Text('Use the menu on a book to move it between shelves.'),
+            const SizedBox(height: 16),
+            if (!loading && !failed && entries.isEmpty)
+              const DetailPanel(
+                children: [
+                  Icon(
+                    Icons.auto_stories_outlined,
+                    size: 44,
+                    color: AppTheme.forest,
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Find a book in Discover and choose Set status to add it here.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            if (entries.isNotEmpty)
+              ...ReadingStatus.values
+                  .where((status) => shelf == null || shelf == status)
+                  .map((status) {
+                    final books = entries
+                        .where((entry) => entry.status == status)
+                        .toList();
+                    return _buildStatusSection(status, books);
+                  }),
           ],
         ),
       ),
@@ -355,8 +409,8 @@ class _LibraryBookCardState extends State<_LibraryBookCard> {
               children: [
                 BookCover(
                   picture: widget.entry.book.picture,
-                  width: 58,
-                  height: 76,
+                  width: 70,
+                  height: 100,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

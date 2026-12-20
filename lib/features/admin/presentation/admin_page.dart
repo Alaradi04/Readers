@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/page_header.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/book_cover.dart';
 import '../../../models/book.dart';
@@ -263,9 +265,10 @@ class AdminPageState extends State<AdminPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
         children: [
-          const Text(
+          const PageHeader(
             'Admin dashboard',
-            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
+            'Manage the catalog and reader accounts.',
+            Icons.admin_panel_settings_outlined,
           ),
           const SizedBox(height: 18),
           Row(
@@ -294,8 +297,8 @@ class AdminPageState extends State<AdminPage> {
                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                 ),
               ),
-              IconButton.filled(
-                tooltip: 'Add book',
+              FilledButton.icon(
+                label: const Text("Add"),
                 onPressed: () => editBook(),
                 icon: const Icon(Icons.add_rounded),
               ),
@@ -449,7 +452,7 @@ class _StatTile extends StatelessWidget {
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +489,7 @@ class _AdminBookTile extends StatelessWidget {
     color: Colors.white,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
     ),
     child: Padding(
@@ -497,7 +500,7 @@ class _AdminBookTile extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: AppTheme.mint,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: BookCover(picture: book.picture, width: 76, height: 112),
           ),
@@ -600,7 +603,7 @@ class _AdminProfileCard extends StatelessWidget {
     color: Colors.white,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
     ),
     child: Padding(
@@ -742,7 +745,7 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       return BookCover(picture: widget.book?.picture, width: 62, height: 82);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
         width: 62,
         height: 82,

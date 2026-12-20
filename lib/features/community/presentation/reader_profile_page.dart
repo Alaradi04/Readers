@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/page_header.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/book_cover.dart';
 import '../../../models/library_entry.dart';
@@ -54,115 +56,124 @@ class _ReaderProfilePageState extends State<ReaderProfilePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.profile.username)),
-    body: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: loadLibrary,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 46,
-                    backgroundColor: AppTheme.mint,
-                    backgroundImage: widget.profile.picture == null
-                        ? null
-                        : NetworkImage(widget.profile.picture!),
-                    child: widget.profile.picture == null
-                        ? Text(
-                            widget.profile.username.isEmpty
-                                ? '?'
-                                : widget.profile.username
-                                      .substring(0, 1)
-                                      .toUpperCase(),
-                            style: const TextStyle(
-                              color: AppTheme.forest,
-                              fontSize: 30,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    widget.profile.username,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    widget.profile.isPublic
-                        ? 'Public profile'
-                        : 'Private profile',
-                    style: TextStyle(color: Colors.grey.shade700),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-            const Text(
-              'Library',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            if (!widget.profile.isPublic)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.black.withValues(alpha: 0.07),
-                  ),
-                ),
-                child: Row(
+    appBar: AppBar(title: const Text('Reader profile')),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: loadLibrary,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              children: [
+                DetailPanel(
                   children: [
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      color: AppTheme.forest,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'This library is private',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                    Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 46,
+                          backgroundColor: AppTheme.mint,
+                          backgroundImage: widget.profile.picture == null
+                              ? null
+                              : NetworkImage(widget.profile.picture!),
+                          child: widget.profile.picture == null
+                              ? Text(
+                                  widget.profile.username.isEmpty
+                                      ? '?'
+                                      : widget.profile.username
+                                            .substring(0, 1)
+                                            .toUpperCase(),
+                                  style: const TextStyle(
+                                    color: AppTheme.forest,
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.profile.username,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Only ${widget.profile.username} can view it.',
-                            style: TextStyle(color: Colors.grey.shade700),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          widget.profile.isPublic
+                              ? 'Public profile'
+                              : 'Private profile',
+                          style: TextStyle(color: Colors.grey.shade700),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              )
-            else if (error != null)
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              )
-            else if (loading)
-              const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (entries.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Center(child: Text('This library is empty.')),
-              )
-            else
-              ...entries.map((entry) => _LibraryBookTile(entry: entry)),
-          ],
+                const SizedBox(height: 22),
+                const Text(
+                  'Library',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                if (!widget.profile.isPublic)
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: Colors.black.withValues(alpha: 0.07),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppTheme.forest,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'This library is private',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Only ${widget.profile.username} can view it.',
+                                style: TextStyle(color: Colors.grey.shade700),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (error != null)
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  )
+                else if (loading)
+                  const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (entries.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Center(child: Text('This library is empty.')),
+                  )
+                else
+                  ...entries.map((entry) => _LibraryBookTile(entry: entry)),
+              ],
+            ),
+          ),
         ),
       ),
     ),
@@ -180,7 +191,7 @@ class _LibraryBookTile extends StatelessWidget {
     color: Colors.white,
     elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
     ),
     child: Padding(

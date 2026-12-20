@@ -11,6 +11,29 @@ import '../models/library_entry.dart';
 import '../models/profile.dart';
 import '../models/user_note.dart';
 
+List<Book> mergeBookResults(
+  List<Book> local,
+  List<Book> online, {
+  String? genre,
+}) {
+  final ids = <String>{};
+  final isbns = <String>{};
+  final results = <Book>[];
+  for (final book in [...local, ...online]) {
+    if (genre != null && book.genre.toLowerCase() != genre.toLowerCase()) {
+      continue;
+    }
+    final id = book.googleBooksId?.trim() ?? '';
+    final isbn =
+        book.isbn?.replaceAll(RegExp(r'[\s-]'), '').toUpperCase() ?? '';
+    final duplicate = ids.contains(id) || isbns.contains(isbn);
+    if (id.isNotEmpty) ids.add(id);
+    if (isbn.isNotEmpty) isbns.add(isbn);
+    if (!duplicate) results.add(book);
+  }
+  return results;
+}
+
 class BookService {
   BookService._();
   static final instance = BookService._();
@@ -105,8 +128,9 @@ class BookService {
       'q': normalizedQuery,
       'maxResults': '20',
     };
-    if (AppConfig.googleBooksApiKey.isNotEmpty) {
-      queryParameters['key'] = AppConfig.googleBooksApiKey;
+    final key = await AppConfig.googleBooksApiKey;
+    if (key.isNotEmpty) {
+      queryParameters['key'] = key;
     }
     final uri = Uri.https(
       'www.googleapis.com',

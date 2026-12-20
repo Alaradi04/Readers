@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/page_header.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../models/profile.dart';
@@ -16,6 +18,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final username = TextEditingController();
   final identifier = TextEditingController();
+  bool showPassword = false;
   final password = TextEditingController();
   bool isRegistering = false;
   bool loading = false;
@@ -132,48 +135,20 @@ class _LoginPageState extends State<LoginPage> {
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(18),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1D5B4A),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: const Icon(
-                    Icons.auto_stories_rounded,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Text(
+                PageHeader(
+                  isRegistering ? 'Join Iqra' : 'Welcome back',
                   isRegistering
-                      ? 'Join the readers\' room.'
-                      : 'A better shelf\nfor every story.',
-                  style: const TextStyle(
-                    fontSize: 38,
-                    fontWeight: FontWeight.w700,
-                    height: 1.05,
-                  ),
+                      ? 'Create your library and keep your notes close.'
+                      : 'Sign in to pick up where you left off.',
+                  Icons.auto_stories_rounded,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  isRegistering
-                      ? 'Keep every book, thought, and next read in one place.'
-                      : 'Find your next favorite book and keep your reading life close.',
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 16,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 if (isRegistering) ...[
                   TextField(
                     controller: username,
@@ -201,10 +176,20 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: password,
-                  obscureText: true,
-                  decoration: const InputDecoration(
+                  obscureText: !showPassword,
+                  decoration: InputDecoration(
+                    suffixIcon: IconButton(
+                      tooltip: showPassword ? 'Hide password' : 'Show password',
+                      onPressed: () =>
+                          setState(() => showPassword = !showPassword),
+                      icon: Icon(
+                        showPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
+                    ),
                     labelText: 'Password',
-                    prefixIcon: Icon(Icons.lock_outline),
+                    prefixIcon: const Icon(Icons.lock_outline),
                   ),
                 ),
                 if (error != null)
@@ -245,6 +230,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: TextButton(
                     onPressed: () => setState(() {
                       isRegistering = !isRegistering;
+                      showPassword = false;
                       error = null;
                     }),
                     child: Text(
